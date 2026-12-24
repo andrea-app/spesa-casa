@@ -1,4 +1,4 @@
-import { auth, googleProvider, signInWithPopup, signOut, onAuthStateChanged } from "./firebase-init.js";
+import { auth, googleProvider, signInWithRedirect, getRedirectResult, signOut, onAuthStateChanged } from "./firebase-init.js";
 import {
   ensureDefaultCategories,
   listenCategories,
@@ -121,12 +121,20 @@ function debounce(fn, ms) {
 loginBtn.addEventListener("click", async () => {
   loginError.hidden = true;
   try {
-    await signInWithPopup(auth, googleProvider);
+    await signInWithRedirect(auth, googleProvider);
   } catch (err) {
     console.error(err);
     loginError.textContent = "Accesso non riuscito. Riprova.";
     loginError.hidden = false;
   }
+});
+
+// Intercetta eventuali errori del login quando la pagina torna da Google
+// (col flusso "redirect" non c'è un popup: si naviga a schermo intero e si ritorna qui).
+getRedirectResult(auth).catch((err) => {
+  console.error("Errore nel completamento dell'accesso", err);
+  loginError.textContent = "Accesso non riuscito. Riprova.";
+  loginError.hidden = false;
 });
 
 logoutBtn.addEventListener("click", () => signOut(auth));
