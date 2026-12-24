@@ -127,12 +127,35 @@ export async function removeShoppingListItem(itemId) {
   await deleteDoc(doc(db, "shoppingList", itemId));
 }
 
-// Segna comprato senza dettagli (spunta rapida)
+// Segna comprato senza dettagli (spunta rapida).
+// Anche senza marca/prezzo, registra comunque una voce nello storico: altrimenti,
+// svuotando poi la lista con "Svuota comprati", l'acquisto sparirebbe senza lasciare traccia.
 export async function markPurchasedSimple(item, user) {
   await updateDoc(doc(db, "shoppingList", item.id), {
     purchased: true,
     purchaseInfo: { brand: null, size: null, price: null, purchasedAt: serverTimestamp(), purchasedBy: userStub(user) },
   });
+
+  await addDoc(collection(db, "purchaseHistory"), {
+    productName: item.productName,
+    productNameLower: item.productNameLower,
+    categoryId: item.categoryId,
+    categoryName: item.categoryName,
+    brand: null,
+    size: null,
+    price: null,
+    purchasedBy: userStub(user),
+    purchasedAt: serverTimestamp(),
+  });
+
+  // Aggiorna il contatore acquisti del prodotto senza cancellare eventuali dettagli
+  // (marca/formato/prezzo) già noti da un acquisto precedente con dettagli.
+  const existingProduct = await getProductInfo(item.productName);
+  const lastPurchaseToKeep =
+    existingProduct && existingProduct.lastPurchase
+      ? existingProduct.lastPurchase
+      : { brand: null, size: null, price: null, purchasedAt: new Date().toISOString() };
+  await upsertProduct(item.productName, item.categoryId, item.categoryName, lastPurchaseToKeep);
 }
 
 // Annulla lo stato "comprato"
