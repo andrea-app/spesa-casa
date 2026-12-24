@@ -1,4 +1,4 @@
-import { auth, googleProvider, signInWithPopup, signOut, onAuthStateChanged } from "./firebase-init.js";
+import { auth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "./firebase-init.js";
 import {
   ensureDefaultCategories,
   listenCategories,
@@ -34,7 +34,9 @@ const $ = (sel) => document.querySelector(sel);
 
 const loginScreen = $("#login-screen");
 const appScreen = $("#app");
-const loginBtn = $("#google-login-btn");
+const loginForm = $("#login-form");
+const loginEmailInput = $("#login-email");
+const loginPasswordInput = $("#login-password");
 const loginError = $("#login-error");
 const logoutBtn = $("#logout-btn");
 const userPhoto = $("#user-photo");
@@ -118,14 +120,16 @@ function debounce(fn, ms) {
 // ---------------------------------------------------------------------------
 // AUTH
 // ---------------------------------------------------------------------------
-loginBtn.addEventListener("click", async () => {
+loginForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
   loginError.hidden = true;
   try {
-    await signInWithPopup(auth, googleProvider);
+    await signInWithEmailAndPassword(auth, loginEmailInput.value.trim(), loginPasswordInput.value);
   } catch (err) {
     console.error(err);
-    loginError.textContent = "Accesso non riuscito. Riprova.";
+    loginError.textContent = "Accesso non riuscito. Controlla email e password.";
     loginError.hidden = false;
+    loginPasswordInput.value = "";
   }
 });
 
@@ -139,14 +143,20 @@ onAuthStateChanged(auth, async (user) => {
     currentUser = null;
     loginScreen.hidden = false;
     appScreen.hidden = true;
+    loginForm.reset();
     return;
   }
 
   currentUser = user;
   loginScreen.hidden = true;
   appScreen.hidden = false;
-  userPhoto.src = user.photoURL || "";
-  userPhoto.alt = user.displayName || "";
+  if (user.photoURL) {
+    userPhoto.src = user.photoURL;
+    userPhoto.alt = user.displayName || user.email || "";
+    userPhoto.hidden = false;
+  } else {
+    userPhoto.hidden = true;
+  }
   userName.textContent = user.displayName || user.email;
 
   try {
